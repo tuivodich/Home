@@ -41,7 +41,7 @@ Trình duyệt (React SPA)
 Cloud Functions gen2 (Node 22, us-central1)
    ├── HTTP: telegramWebhook, ical (/ical/<phòng>.ics), bankHook, sitemap (/sitemap.xml)
    ├── Callable: tg*, guestNotify, mail*, loyaltyClaim, backup*, icalSyncNow
-   └── Scheduler: bookingSweep, tgStaffAlerts, tgReminders, tgDailyReport, backupScheduled, icalSync
+   └── Scheduler (chỉ 2 lịch để miễn phí): tick (mỗi giờ, chạy việc theo giờ), backupScheduled
 
 Firebase Hosting (site "nhago") ── rewrite /sitemap.xml, /ical/** → functions; còn lại → index.html (SPA)
 GitHub Actions: test.yml (PR), deploy.yml (hosting+rules+storage), deploy-functions.yml
@@ -105,7 +105,7 @@ Quy ước: ngày lưu dạng chuỗi `YYYY-MM-DD` (giờ Việt Nam khi tính);
 | `profiles/{uid}` | hồ sơ khách (họ tên, giấy tờ…) | chính chủ; nhân viên lễ tân+ đọc |
 | `rooms/{id}` | tên, loại, sức chứa, `baseGuests`, giá, ảnh (≤8), mô tả VN/EN, trạng thái | **công khai đọc**; admin ghi (rules kiểm tra từng trường) |
 | `bookings/{id}` | khách, phòng, ngày, `status`, `total`, `deposit`, `paid`, `payLog[]`, `lines[]` (dòng giá VN/EN), `code`, `source`, `lang`, `createdBy`, `cancelReason`, `plannedCheckOut/earlyCheckout`, `earlyCheckoutRequest`… | chủ đặt phòng + nhân viên đọc; tạo/sửa theo trạng thái & vai trò (§5) |
-| `busy/{id}` | bản sao công khai `{roomId,checkIn,checkOut,status}`; `busy/blk_<id>` cho khóa phòng | **công khai đọc**; nhân viên đồng bộ (client + hàm `bookingSweep`) |
+| `busy/{id}` | bản sao công khai `{roomId,checkIn,checkOut,status}`; `busy/blk_<id>` cho khóa phòng | **công khai đọc**; nhân viên đồng bộ (client + hàm `tick`) |
 | `pend/{uid_n}` | “khe giữ chỗ” giới hạn số yêu cầu chờ mỗi tài khoản (`maxPending`) | tạo cùng lúc với đặt phòng (kiểm bằng `getAfter` trong rules) |
 | `coupons/{code}` | mã giảm giá dùng 1 lần | tạo bởi admin; dùng nguyên tử cùng booking |
 | `guests/{id}`, `precheckins/{bookingId}` | hồ sơ khách lưu trú; khách check-in online | nhân viên / khách của mình |
@@ -144,7 +144,7 @@ Một số ràng buộc quan trọng đã mã hóa trong rules:
 
 **Chống trùng lịch:** `busy` mirror quyết định lịch trống trên web/bot (`nightState` bỏ qua `cancelled/checked_out`); nhân viên kiểm trùng với đặt phòng đang hiệu lực + khóa phòng. Khóa phòng thủ công và lịch nhập từ iCal đều ghi `roomBlocks` + `busy/blk_<id>`.
 
-**Tự dọn đặt phòng treo** (`guest.js expireStale`, chạy trong `bookingSweep` 3 giờ/lần và ở client): pending qua ngày nhận phòng → hết hạn; confirmed qua ngày trả phòng mà không đến → “khách không đến”, **giữ nguyên tiền cọc**, báo quản lý.
+**Tự dọn đặt phòng treo** (`guest.js expireStale`, chạy trong `tick` mỗi 3 giờ và ở client): pending qua ngày nhận phòng → hết hạn; confirmed qua ngày trả phòng mà không đến → “khách không đến”, **giữ nguyên tiền cọc**, báo quản lý.
 
 **Giá (`src/lib/pricing.ts`, `functions/pricing.js`):** giá nền/đêm → phần trăm cuối tuần (ngày cấu hình), mùa, ngày lễ (lễ thắng mùa) → giảm ở dài ngày (theo bậc số đêm) → phụ thu thêm khách (vượt `baseGuests`) → mã giảm giá % → phụ thu nhận sớm/trả muộn → dịch vụ đi kèm (theo lần hoặc theo đêm). Làm tròn nghìn. Cọc = % tổng (làm tròn lên nghìn). Chính sách hủy theo bậc “số ngày trước nhận phòng → % hoàn”. Dòng chi tiết giá lưu song ngữ (`label`/`labelEn`).
 
@@ -174,13 +174,10 @@ Một số ràng buộc quan trọng đã mã hóa trong rules:
 | `loyaltyClaim` | callable | cấp mã giảm giá theo hạng |
 | `backupNow/List/Get`, `backupScheduled` (02:00) | callable/schedule | xuất JSON toàn bộ lên Cloud Storage, giữ N bản |
 | `ical` | HTTP | `/ical/<phòng>.ics?k=<mã>` xuất lịch bận từng phòng |
-| `icalSync` (hằng giờ), `icalSyncNow` | schedule/callable | nhập lịch các kênh bán phòng thành khóa phòng; báo khi trùng |
+| `icalSyncNow` | callable | nhập lịch các kênh bán phòng thành khóa phòng ngay (mỗi giờ do `tick` chạy); báo khi trùng |
 | `bankHook` | HTTP | webhook báo biến động số dư |
 | `sitemap` | HTTP | `/sitemap.xml` động (mỗi phòng một URL) |
-| `bookingSweep` (06:00–22:00 mỗi 3h) | schedule | kiểm giá, gửi tin theo trạng thái, đồng bộ `busy`, dọn đặt phòng treo, nhắc lịch, xin đánh giá |
-| `tgStaffAlerts` (hằng giờ :20) | schedule | nhân viên quá giờ chưa vào/ra ca |
-| `tgReminders` (08:00, 18:00) | schedule | nhắc cọc, khách chưa đến/quá hạn trả, thiếu hồ sơ lưu trú, việc định kỳ đến hạn |
-| `tgDailyReport` (21:00) | schedule | báo cáo ngày cho chủ/quản lý |
+| `tick` (mỗi giờ, phút 20) | schedule | gộp mọi việc nền theo giờ (`functions/schedule.js`): iCal mỗi giờ; cảnh báo ca 05–23; dọn đặt phòng treo/kiểm giá/tin còn sót 06-09-12-15-18-21; nhắc cọc, quá hạn, hồ sơ, việc định kỳ, xin đánh giá 08 và 18; báo cáo ngày 21 |
 
 Secrets: `TELEGRAM_BOT_TOKEN`, `SMTP_USER`, `SMTP_PASS` (giá trị `-` = tắt tính năng). Mô-đun được viết dạng **factory nhận phụ thuộc tiêm vào** (`createBot({db,tg,guest,push,now})`, `createGuest({db,tg,mailer})`, `createIcal({db,fetchImpl,notify})`) nên test với Firestore Emulator + giả lập Telegram/SMTP rất dễ — nên giữ phong cách này.
 
@@ -250,7 +247,7 @@ Cách làm việc lặp lại cho mỗi yêu cầu: hiểu vấn đề → viế
 - **Hosting ↔ Functions** phụ thuộc thứ tự (xem §9).
 - **Mã bí mật không đặt trong repo**: Secret Manager cho bot/SMTP; Firestore (chỉ admin/chủ đọc) cho iCal/webhook ngân hàng.
 - **Phân tách deploy** hosting và functions để lỗi quyền ở functions không chặn cập nhật website.
-- Chi phí: Firestore + Functions ở quy mô homestay nằm trong hạn mức miễn phí hoặc vài đô/tháng; chạy nền được giãn (3 giờ/lần) để tiết kiệm.
+- Chi phí: Firestore + Functions ở quy mô homestay nằm trong hạn mức miễn phí hoặc vài đô/tháng; chạy nền được giãn (3 giờ/lần) để tiết kiệm. **Hai khoản có thể tính tiền nếu không để ý: số lịch Cloud Scheduler (miễn phí 3) và số phiên bản bí mật còn hoạt động trong Secret Manager (miễn phí 6)**; workflow deploy đã được sửa để không tạo phiên bản mới thừa và tự hủy bản cũ.
 
 ---
 

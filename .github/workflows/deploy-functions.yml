@@ -41,9 +41,34 @@ jobs:
           fi
           printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          # Lưu token vào Secret Manager (không nằm trong mã nguồn); chỉ tạo phiên bản mới khi giá trị đổi.
-          printf '%s' "$BOT_TOKEN" | npx firebase-tools functions:secrets:set TELEGRAM_BOT_TOKEN --data-file - --force --project sisterhome
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --project sisterhome >/dev/null 2>&1 || true
+          # Lưu bí mật vào Secret Manager (không nằm trong mã nguồn). CHỈ tạo phiên bản mới khi giá trị khác bản mới nhất:
+          # Google tính phí mỗi phiên bản còn hoạt động mỗi tháng, tạo mới ở mỗi lần deploy làm phiên bản dồn lại và bị tính tiền.
+          set_secret() {
+            name="$1"; value="$2"
+            current="$(gcloud secrets versions access latest --secret="$name" --project sisterhome 2>/dev/null || echo "__none__")"
+            if [ "$current" = "$value" ]; then
+              echo "$name không đổi → giữ phiên bản hiện có"
+            else
+              printf '%s' "$value" | npx firebase-tools functions:secrets:set "$name" --data-file - --force --project sisterhome
+            fi
+          }
+          set_secret TELEGRAM_BOT_TOKEN "$BOT_TOKEN"
           # Tài khoản gửi email (tùy chọn): chưa có thì lưu "-" để hàm vẫn triển khai được và email bị tắt.
-          printf '%s' "${SMTP_USER:--}" | npx firebase-tools functions:secrets:set SMTP_USER --data-file - --force --project sisterhome
-          printf '%s' "${SMTP_PASS:--}" | npx firebase-tools functions:secrets:set SMTP_PASS --data-file - --force --project sisterhome
+          set_secret SMTP_USER "${SMTP_USER:--}"
+          set_secret SMTP_PASS "${SMTP_PASS:--}"
           npx firebase-tools deploy --only functions --project sisterhome --force
+      - name: Dọn phiên bản bí mật cũ (tránh bị tính phí Secret Manager)
+        # Chỉ giữ phiên bản mới nhất của mỗi bí mật; phiên bản cũ đã hủy không còn bị tính phí. Lỗi ở bước này (thiếu quyền) không làm hỏng deploy.
+        continue-on-error: true
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -z "$SA_JSON" ] && exit 0
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --project sisterhome >/dev/null 2>&1
+          for s in TELEGRAM_BOT_TOKEN SMTP_USER SMTP_PASS; do
+            gcloud secrets versions list "$s" --project sisterhome --filter="state!=DESTROYED" --format="value(name.basename())" 2>/dev/null \
+              | sort -rn | tail -n +2 \
+              | while read -r v; do echo "Hủy $s phiên bản $v"; gcloud secrets versions destroy "$v" --secret="$s" --project sisterhome --quiet || true; done
+          done

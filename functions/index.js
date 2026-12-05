@@ -14,6 +14,7 @@ const { createBackup } = require("./backup");
 const { getStorage } = require("firebase-admin/storage");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { sitemapXml } = require("./sitemap");
+const { hourVN, tasksForHour } = require("./schedule");
 const { createIcal } = require("./ical");
 const { createBankHook } = require("./bankhook");
 
@@ -153,24 +154,32 @@ exports.backupScheduled = onSchedule({ region: REGION, schedule: "0 2 * * *", ti
 
 // ===== Cảnh báo và nhắc tự động qua Telegram cho quản lý =====
 const schedOpts = { region: REGION, timeZone: "Asia/Ho_Chi_Minh", secrets: [TOKEN, SMTP_USER, SMTP_PASS], timeoutSeconds: 120 };
-/** Mỗi giờ (phút thứ 20) từ 05:00 đến 23:59: báo nhân viên chưa vào ca / quên ra ca. Phút 20 để cảnh báo đến ngay sau 15 phút châm chước của ca bắt đầu đầu giờ. */
-exports.tgStaffAlerts = onSchedule({ ...schedOpts, schedule: "20 5-23 * * *" }, async () => { try { await botFor().staffAlerts(); } catch (e) { console.error("staffAlerts", e); } });
-/** 08:00 và 18:00 mỗi ngày: khách sắp nhận phòng chưa cọc; khách vừa trả phòng chưa có hồ sơ. */
-exports.tgReminders = onSchedule({ ...schedOpts, schedule: "0 8,18 * * *" }, async () => {
-  try { await botFor().dailyReminders(); } catch (e) { console.error("dailyReminders", e); }
-  try { await guestFor(createTelegram(TOKEN.value())).reminders(); } catch (e) { console.error("guest reminders", e); }
-});
 /**
- * Mỗi 3 giờ từ 06:00 đến 22:00 (06, 09, 12, 15, 18, 21 giờ Việt Nam): dọn đặt phòng bị treo (hết hạn / khách không đến), tính lại giá các yêu cầu mới
- * và gửi email/Telegram còn sót cho khách. Đây là lớp dự phòng: các việc cần tức thời (báo nhân viên, xác nhận qua bot hoặc web) đã chạy ngay khi xảy ra.
+ * MỘT lịch Cloud Scheduler mỗi giờ (phút thứ 20, giờ Việt Nam) chạy mọi việc nền theo giờ (xem schedule.js): nhập iCal, cảnh báo ca làm,
+ * dọn đặt phòng treo/kiểm giá (06, 09, 12, 15, 18, 21 giờ), nhắc việc (08 và 18 giờ), báo cáo ngày (21 giờ).
+ * Gộp thành một lịch vì Google tính phí Scheduler từ lịch thứ 4 (miễn phí 3 lịch); cùng với `backupScheduled` là 2 lịch.
+ * Phút 20 để cảnh báo ca đến ngay sau 15 phút châm chước của ca bắt đầu đầu giờ. Mỗi việc chạy độc lập: lỗi một việc không chặn việc khác.
  */
-exports.bookingSweep = onSchedule({ ...schedOpts, schedule: "0 6-22/3 * * *" }, async () => {
-  try {
-    const g = guestFor(createTelegram(TOKEN.value()));
-    const stale = await g.expireStale().catch((e) => { console.error("expireStale", e); return null; });
-    const r = await g.sweep();
-    console.log("bookingSweep", JSON.stringify({ ...r, stale }));
-  } catch (e) { console.error("bookingSweep", e); }
+exports.tick = onSchedule({ ...schedOpts, schedule: "20 * * * *", timeoutSeconds: 300, memory: "512MiB" }, async (event) => {
+  const hour = hourVN(event?.scheduleTime ? new Date(event.scheduleTime) : new Date());
+  const names = tasksForHour(hour);
+  const run = {
+    ical: async () => { console.log("ical", JSON.stringify(await createIcal({ db: getFirestore(), notify: managersNotifier() }).syncAll())); },
+    staffAlerts: () => botFor().staffAlerts(),
+    sweep: async () => {
+      // Lớp dự phòng: các việc cần tức thời (báo nhân viên, xác nhận qua bot hoặc web) đã chạy ngay khi xảy ra.
+      const g = guestFor(createTelegram(TOKEN.value()));
+      const stale = await g.expireStale().catch((e) => { console.error("expireStale", e); return null; });
+      console.log("bookingSweep", JSON.stringify({ ...(await g.sweep()), stale }));
+    },
+    reminders: async () => {
+      try { await botFor().dailyReminders(); } catch (e) { console.error("dailyReminders", e); }
+      await guestFor(createTelegram(TOKEN.value())).reminders();
+    },
+    dailyReport: () => botFor().dailyReport(),
+  };
+  for (const name of names) { try { await run[name](); } catch (e) { console.error("tick", name, e); } }
+  console.log("tick", hour, names.join(","));
 });
 
 /** Báo cho chủ/quản lý qua Telegram (dùng cho iCal và đối soát ngân hàng). */
@@ -184,11 +193,6 @@ exports.ical = onRequest(opts, async (req, res) => {
     const r = await createIcal({ db: getFirestore() }).exportFor(m[1], String(req.query.k ?? ""));
     res.set("Cache-Control", "no-store").type(r.status === 200 ? "text/calendar; charset=utf-8" : "text/plain").status(r.status).send(r.body);
   } catch (e) { console.error("ical export", e); res.status(500).send("error"); }
-});
-
-/** Nhập lịch từ các nguồn iCal mỗi giờ. */
-exports.icalSync = onSchedule({ ...schedOpts, schedule: "25 * * * *" }, async () => {
-  try { console.log("ical", JSON.stringify(await createIcal({ db: getFirestore(), notify: managersNotifier() }).syncAll())); } catch (e) { console.error("icalSync", e); }
 });
 
 /** Chủ/quản lý bấm “Đồng bộ ngay”. */
@@ -214,6 +218,3 @@ exports.sitemap = onRequest({ region: REGION, cors: false }, async (req, res) =>
     res.set("Cache-Control", "public, max-age=3600, s-maxage=3600").type("application/xml").status(200).send(await sitemapXml(getFirestore()));
   } catch (e) { console.error("sitemap", e); res.status(500).send("error"); }
 });
-
-/** 21:00 hằng ngày: báo cáo trong ngày gửi chủ/quản lý qua Telegram. */
-exports.tgDailyReport = onSchedule({ ...schedOpts, schedule: "0 21 * * *" }, async () => { try { await botFor().dailyReport(); } catch (e) { console.error("dailyReport", e); } });

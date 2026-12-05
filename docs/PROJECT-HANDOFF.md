@@ -41,7 +41,7 @@ Trình duyệt (React SPA)
 Cloud Functions gen2 (Node 22, us-central1)
    ├── HTTP: telegramWebhook, ical (/ical/<phòng>.ics), bankHook, sitemap (/sitemap.xml)
    ├── Callable: tg*, guestNotify, mail*, loyaltyClaim, backup*, icalSyncNow
-   └── Scheduler (chỉ 2 lịch để miễn phí): tick (mỗi giờ, chạy việc theo giờ), backupScheduled
+   └── Scheduler (chỉ 2 lịch để miễn phí): tick (mỗi 10 phút, `plan()` quyết định việc đến hạn), backupScheduled
 
 Firebase Hosting (site "nhago") ── rewrite /sitemap.xml, /ical/** → functions; còn lại → index.html (SPA)
 GitHub Actions: test.yml (PR), deploy.yml (hosting+rules+storage), deploy-functions.yml
@@ -112,7 +112,7 @@ Quy ước: ngày lưu dạng chuỗi `YYYY-MM-DD` (giờ Việt Nam khi tính);
 | `members/{uid}` | hạng thành viên đặt tay | chủ ghi |
 | `reviews/{uid}` | cảm nhận (mỗi tài khoản 1), `status: pending/approved` | công khai đọc phần đã duyệt |
 | `pages/{privacy,faq,rules}` | nội dung chủ/quản lý sửa trực tiếp trên trang | công khai đọc; admin ghi |
-| `settings/*` | `app` (giao diện, ngôn ngữ mặc định, `maxPending`…), `contact`, `pricing`, `booking`, `bank`, `loyalty`, `mail`, `audit`, `housekeeping`, `ical`, `bankhook`, `backup`… | tùy tài liệu: công khai (contact, pricing, booking), admin, hoặc chỉ chủ (bank, bankhook); `mailState`/`icalState` chỉ hàm ghi |
+| `settings/*` | `botSchedule` (bật/tắt + giờ báo cáo cuối ngày và tin nhắc việc của bot), `app` (giao diện, ngôn ngữ mặc định, `maxPending`…), `contact`, `pricing`, `booking`, `bank`, `loyalty`, `mail`, `audit`, `housekeeping`, `ical`, `bankhook`, `backup`… | tùy tài liệu: công khai (contact, pricing, booking), admin, hoặc chỉ chủ (bank, bankhook); `mailState`/`icalState` chỉ hàm ghi |
 | `roomBlocks/{id}` | khóa phòng theo ngày (`from,to,reason,source:"ical"?`) | lễ tân+ đọc; admin tạo/xóa |
 | `roomStatus/{roomId}` | `ready/dirty/cleaning`, `done[]` (checklist), `tasks{}` (việc định kỳ) | mọi nhân viên |
 | `roomNotes/{roomId}` | ghi chú nội bộ từng phòng | nhân viên |
@@ -144,7 +144,7 @@ Một số ràng buộc quan trọng đã mã hóa trong rules:
 
 **Chống trùng lịch:** `busy` mirror quyết định lịch trống trên web/bot (`nightState` bỏ qua `cancelled/checked_out`); nhân viên kiểm trùng với đặt phòng đang hiệu lực + khóa phòng. Khóa phòng thủ công và lịch nhập từ iCal đều ghi `roomBlocks` + `busy/blk_<id>`.
 
-**Tự dọn đặt phòng treo** (`guest.js expireStale`, chạy trong `tick` mỗi 3 giờ và ở client): pending qua ngày nhận phòng → hết hạn; confirmed qua ngày trả phòng mà không đến → “khách không đến”, **giữ nguyên tiền cọc**, báo quản lý.
+**Tự dọn đặt phòng treo** (`guest.js expireStale`, chạy trong `tick` lúc 06-09-12-15-18-21 giờ và ở client): pending qua ngày nhận phòng → hết hạn; confirmed qua ngày trả phòng mà không đến → “khách không đến”, **giữ nguyên tiền cọc**, báo quản lý.
 
 **Giá (`src/lib/pricing.ts`, `functions/pricing.js`):** giá nền/đêm → phần trăm cuối tuần (ngày cấu hình), mùa, ngày lễ (lễ thắng mùa) → giảm ở dài ngày (theo bậc số đêm) → phụ thu thêm khách (vượt `baseGuests`) → mã giảm giá % → phụ thu nhận sớm/trả muộn → dịch vụ đi kèm (theo lần hoặc theo đêm). Làm tròn nghìn. Cọc = % tổng (làm tròn lên nghìn). Chính sách hủy theo bậc “số ngày trước nhận phòng → % hoàn”. Dòng chi tiết giá lưu song ngữ (`label`/`labelEn`).
 
@@ -177,7 +177,7 @@ Một số ràng buộc quan trọng đã mã hóa trong rules:
 | `icalSyncNow` | callable | nhập lịch các kênh bán phòng thành khóa phòng ngay (mỗi giờ do `tick` chạy); báo khi trùng |
 | `bankHook` | HTTP | webhook báo biến động số dư |
 | `sitemap` | HTTP | `/sitemap.xml` động (mỗi phòng một URL) |
-| `tick` (mỗi giờ, phút 20) | schedule | gộp mọi việc nền theo giờ (`functions/schedule.js`): iCal mỗi giờ; cảnh báo ca 05–23; dọn đặt phòng treo/kiểm giá/tin còn sót 06-09-12-15-18-21; nhắc cọc, quá hạn, hồ sơ, việc định kỳ, xin đánh giá 08 và 18; báo cáo ngày 21 |
+| `tick` (mỗi 10 phút) | schedule | gộp mọi việc nền (`functions/schedule.js` `plan()`): theo giờ ở phút 20 — iCal, cảnh báo ca 05–23, dọn đặt phòng treo/kiểm giá 06-09-12-15-18-21, tin nhắc/xin đánh giá cho khách 08 và 18; theo giờ chủ chọn (`settings/botSchedule`, bật/tắt) — báo cáo cuối ngày (mặc định 21:00) và tin nhắc việc nhân viên (mặc định 08:00, 18:00); chống chạy lặp bằng `tgSent`, chạy bù 60 phút |
 
 Secrets: `TELEGRAM_BOT_TOKEN`, `SMTP_USER`, `SMTP_PASS` (giá trị `-` = tắt tính năng). Mô-đun được viết dạng **factory nhận phụ thuộc tiêm vào** (`createBot({db,tg,guest,push,now})`, `createGuest({db,tg,mailer})`, `createIcal({db,fetchImpl,notify})`) nên test với Firestore Emulator + giả lập Telegram/SMTP rất dễ — nên giữ phong cách này.
 

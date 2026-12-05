@@ -475,6 +475,17 @@ await check("owner saves the housekeeping checklist", setDoc(doc(own, "settings/
 await check("housekeeping staff CANNOT edit the checklist", setDoc(doc(hk1, "settings/housekeeping"), { checklist: [], periodic: [] }), false);
 await check("staff reads the checklist", getDoc(doc(hk1, "settings/housekeeping")), true);
 await check("customer CANNOT read the checklist", getDoc(doc(c1, "settings/housekeeping")), false);
+await check("manager saves the bot schedule", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: true, reportTime: "20:45", remindersEnabled: false, remindTimes: ["07:30", "12:00"] }), true);
+await check("owner saves an empty reminder list", setDoc(doc(own, "settings/botSchedule"), { reportEnabled: false, reportTime: "21:00", remindersEnabled: true, remindTimes: [] }), true);
+await check("reception CANNOT change the bot schedule", setDoc(doc(rec, "settings/botSchedule"), { reportEnabled: true, reportTime: "21:00", remindersEnabled: true, remindTimes: ["08:00"] }), false);
+await check("customer CANNOT change the bot schedule", setDoc(doc(c1, "settings/botSchedule"), { reportEnabled: true, reportTime: "21:00", remindersEnabled: true, remindTimes: [] }), false);
+await check("bot schedule rejects a bad time", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: true, reportTime: "25:00", remindersEnabled: true, remindTimes: [] }), false);
+await check("bot schedule rejects a bad reminder time", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: true, reportTime: "21:00", remindersEnabled: true, remindTimes: ["08:00", "8am"] }), false);
+await check("bot schedule rejects more than 4 reminder times", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: true, reportTime: "21:00", remindersEnabled: true, remindTimes: ["01:00", "02:00", "03:00", "04:00", "05:00"] }), false);
+await check("bot schedule rejects extra fields", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: true, reportTime: "21:00", remindersEnabled: true, remindTimes: [], x: 1 }), false);
+await check("bot schedule rejects non-boolean switch", setDoc(doc(mgr, "settings/botSchedule"), { reportEnabled: "yes", reportTime: "21:00", remindersEnabled: true, remindTimes: [] }), false);
+await check("staff reads the bot schedule", getDoc(doc(rec, "settings/botSchedule")), true);
+await check("customer CANNOT read the bot schedule", getDoc(doc(c1, "settings/botSchedule")), false);
 await check("manager saves the iCal settings", setDoc(doc(mgr, "settings/ical"), { token: "abcdefghijklmnop1234", feeds: [{ id: "f1", roomId: "r1", name: "Airbnb", url: "https://example.com/a.ics" }] }), true);
 await check("iCal token must be alphanumeric 16+", setDoc(doc(mgr, "settings/ical"), { token: "short", feeds: [] }), false);
 await check("reception CANNOT read iCal settings", getDoc(doc(rec, "settings/ical")), false);

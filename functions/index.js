@@ -2,7 +2,7 @@
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { createTelegram } = require("./telegram");
 const { createBot, webhookSecret, safeEq, STAFF_COMMANDS, GUEST_COMMANDS, GUEST_COMMANDS_EN } = require("./bot");
 const { createGuest, createMailer } = require("./guest");
@@ -14,7 +14,7 @@ const { createBackup } = require("./backup");
 const { getStorage } = require("firebase-admin/storage");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { sitemapXml } = require("./sitemap");
-const { hourVN, tasksForHour } = require("./schedule");
+const { plan } = require("./schedule");
 const { createIcal } = require("./ical");
 const { createBankHook } = require("./bankhook");
 
@@ -154,15 +154,20 @@ exports.backupScheduled = onSchedule({ region: REGION, schedule: "0 2 * * *", ti
 
 // ===== Cảnh báo và nhắc tự động qua Telegram cho quản lý =====
 const schedOpts = { region: REGION, timeZone: "Asia/Ho_Chi_Minh", secrets: [TOKEN, SMTP_USER, SMTP_PASS], timeoutSeconds: 120 };
+/** Ghi dấu đã chạy; trả false nếu (việc, ngày, giờ đặt) này đã chạy rồi (tgSent/<khóa>.create() lỗi khi tài liệu đã có). */
+const markOnce = async (key) => { try { await getFirestore().doc(`tgSent/${key}`).create({ at: FieldValue.serverTimestamp() }); return true; } catch { return false; } };
+
 /**
- * MỘT lịch Cloud Scheduler mỗi giờ (phút thứ 20, giờ Việt Nam) chạy mọi việc nền theo giờ (xem schedule.js): nhập iCal, cảnh báo ca làm,
- * dọn đặt phòng treo/kiểm giá (06, 09, 12, 15, 18, 21 giờ), nhắc việc (08 và 18 giờ), báo cáo ngày (21 giờ).
+ * MỘT lịch Cloud Scheduler mỗi 10 phút (giờ Việt Nam) chạy mọi việc nền; `plan()` ở schedule.js quyết định việc nào đến hạn:
+ * - theo giờ (phút 20): nhập iCal, cảnh báo ca làm, dọn đặt phòng treo/kiểm giá (06, 09, 12, 15, 18, 21 giờ), tin nhắc và xin đánh giá cho khách (08, 18 giờ);
+ * - theo giờ chủ/quản lý chọn trong Cài đặt (`settings/botSchedule`): báo cáo cuối ngày và tin nhắc việc cho nhân viên, bật/tắt được.
  * Gộp thành một lịch vì Google tính phí Scheduler từ lịch thứ 4 (miễn phí 3 lịch); cùng với `backupScheduled` là 2 lịch.
- * Phút 20 để cảnh báo ca đến ngay sau 15 phút châm chước của ca bắt đầu đầu giờ. Mỗi việc chạy độc lập: lỗi một việc không chặn việc khác.
+ * Mỗi việc chạy độc lập: lỗi một việc không chặn việc khác. Lần tick không có việc thì chỉ tốn một lần đọc cấu hình.
  */
-exports.tick = onSchedule({ ...schedOpts, schedule: "20 * * * *", timeoutSeconds: 300, memory: "512MiB" }, async (event) => {
-  const hour = hourVN(event?.scheduleTime ? new Date(event.scheduleTime) : new Date());
-  const names = tasksForHour(hour);
+exports.tick = onSchedule({ ...schedOpts, schedule: "*/10 * * * *", timeoutSeconds: 300, memory: "512MiB" }, async (event) => {
+  const now = event?.scheduleTime ? new Date(event.scheduleTime) : new Date();
+  const { hourly, timed } = plan(now, (await getFirestore().doc("settings/botSchedule").get()).data());
+  if (!hourly.length && !timed.length) return;
   const run = {
     ical: async () => { console.log("ical", JSON.stringify(await createIcal({ db: getFirestore(), notify: managersNotifier() }).syncAll())); },
     staffAlerts: () => botFor().staffAlerts(),
@@ -172,14 +177,15 @@ exports.tick = onSchedule({ ...schedOpts, schedule: "20 * * * *", timeoutSeconds
       const stale = await g.expireStale().catch((e) => { console.error("expireStale", e); return null; });
       console.log("bookingSweep", JSON.stringify({ ...(await g.sweep()), stale }));
     },
-    reminders: async () => {
-      try { await botFor().dailyReminders(); } catch (e) { console.error("dailyReminders", e); }
-      await guestFor(createTelegram(TOKEN.value())).reminders();
-    },
+    guestReminders: () => guestFor(createTelegram(TOKEN.value())).reminders(),
+    reminders: () => botFor().dailyReminders(),
     dailyReport: () => botFor().dailyReport(),
   };
-  for (const name of names) { try { await run[name](); } catch (e) { console.error("tick", name, e); } }
-  console.log("tick", hour, names.join(","));
+  const jobs = [...hourly.map((task) => ({ task })), ...timed];
+  for (const { task, key } of jobs) {
+    try { if (key && !(await markOnce(key))) continue; await run[task](); } catch (e) { console.error("tick", task, e); }
+  }
+  console.log("tick", jobs.map((j) => j.task).join(","));
 });
 
 /** Báo cho chủ/quản lý qua Telegram (dùng cho iCal và đối soát ngân hàng). */

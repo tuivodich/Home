@@ -80,7 +80,7 @@ Không commit token bot Telegram hay service account. Token bot sẽ lưu bằng
 *Đặt phòng → Thiết lập phòng → Sửa*: thêm giới thiệu (Việt/Anh), tiện nghi riêng (mỗi dòng một mục) và tối đa 8 ảnh (tự thu nhỏ còn cạnh dài 1600px, tải lên Firebase Storage `rooms/{id}/…`, ai cũng xem được; ảnh đầu tiên là ảnh bìa). Mỗi phòng có trang `/phong/:id` (thư viện ảnh, giá, sức chứa, dữ liệu có cấu trúc `HotelRoom` cho Google) và thẻ phòng ở trang chủ hiện ảnh bìa. Lưu phòng trước rồi bấm Sửa mới thêm ảnh được.
 
 ## Kiểm tra giá phía máy chủ, email và Telegram cho khách
-- **Giá không còn tin vào trình duyệt**: mỗi yêu cầu đặt phòng online được Cloud Functions tính lại theo bảng giá hiện hành (`functions/pricing.js`, có test so khớp với `src/lib/pricing.ts`) ngay khi khách báo bot (`tgNotify`), trước khi nhân viên xác nhận trên Telegram và mỗi 15 phút (`bookingSweep`). Nếu lệch, `total`/`deposit`/`lines` được sửa, đặt phòng ghi `priceCorrected` và quản lý nhận cảnh báo Telegram. Khách chọn nhận sớm/trả muộn/dịch vụ được lưu ở trường `opts`.
+- **Giá không còn tin vào trình duyệt**: mỗi yêu cầu đặt phòng online được Cloud Functions tính lại theo bảng giá hiện hành (`functions/pricing.js`, có test so khớp với `src/lib/pricing.ts`) ngay khi khách báo bot (`tgNotify`), trước khi nhân viên xác nhận trên Telegram và mỗi 3 giờ (bước “sweep” của `tick`). Nếu lệch, `total`/`deposit`/`lines` được sửa, đặt phòng ghi `priceCorrected` và quản lý nhận cảnh báo Telegram. Khách chọn nhận sớm/trả muộn/dịch vụ được lưu ở trường `opts`.
 - **Email cho khách** (đã nhận yêu cầu / xác nhận / không còn hiệu lực / nhắc lịch): xem [`docs/email.md`](docs/email.md). Bật ở *Quản lý email → Cài đặt email*. Thư khuyến mãi/thông báo gửi nhiều khách ở *Quản lý email → Gửi email khách hàng* (tìm kiếm, chọn tất cả, mỗi lô tối đa 100 địa chỉ, chỉ gửi tới địa chỉ đã có trong hệ thống, lưu lịch sử gửi).
 - **Telegram cho khách**: ở *Đặt phòng của tôi* khách bấm *Nhận thông báo qua Telegram* để liên kết; từ đó nhận cùng thông báo và dùng `/cuatoi`, `/huylienket` trong bot.
 
@@ -96,10 +96,10 @@ Mỗi phòng có **sức chứa tối đa** (khách nhiều nhất được đ�
 - **Chờ xác nhận** mà đã qua ngày nhận phòng → tự **Hết hạn** (Cài đặt → "Tự động từ chối…"; khách nhận email "không còn hiệu lực").
 - **Đã xác nhận** mà đã qua cả ngày trả phòng và khách chưa nhận phòng → tự **Đã hủy – Khách không đến** (Cài đặt → "Tự động đánh dấu Khách không đến…", mặc định bật). Phòng được nhả; tiền cọc đã nhận **giữ nguyên trong sổ** (`paid`), việc giữ hay hoàn xử lý theo chính sách (nút Hoàn tiền vẫn dùng được); khách không bị gửi email; chủ/quản lý nhận tin Telegram.
 - Trong khoảng từ ngày nhận phòng đến hết ngày trả phòng, đặt phòng đã xác nhận mà chưa đến chỉ hiện cảnh báo "Đã quá ngày nhận phòng" + nút **Khách không đến** để lễ tân chốt sớm; 08:00 và 18:00 bot nhắc chủ/quản lý (kèm nút) và cũng nhắc đặt phòng đang ở nhưng quá ngày trả phòng (không tự xử lý vì có thể khách gia hạn).
-- Việc tự động chạy ở Cloud Functions `bookingSweep` (mỗi 3 giờ từ 06:00 đến 22:00 giờ Việt Nam, không cần ai mở trang quản lý) và cả khi nhân viên mở trang quản lý.
+- Việc tự động chạy ở Cloud Functions `tick` (bước “sweep” lúc 06, 09, 12, 15, 18, 21 giờ Việt Nam, không cần ai mở trang quản lý) và cả khi nhân viên mở trang quản lý.
 
 ## Lịch chạy tự động, quốc tịch, ô chọn
-- **Lịch Cloud Scheduler** (giờ Việt Nam): `bookingSweep` mỗi 3 giờ từ 06:00 đến 22:00 (dọn đặt phòng treo, kiểm giá, email còn sót — các việc cần tức thời đã chạy ngay khi xảy ra); `tgStaffAlerts` mỗi giờ (phút thứ 20) trong 05:00–23:59 (nhân viên chưa vào ca/quên ra ca); `tgReminders` 08:00 và 18:00; `tgDailyReport` 21:00; `backupScheduled` 02:00.
+- **Lịch Cloud Scheduler** (giờ Việt Nam): chỉ **2 lịch** để nằm trong hạn mức miễn phí (Google miễn phí 3 lịch mỗi tài khoản thanh toán, từ lịch thứ 4 tính khoảng 0,1 USD/lịch/tháng). `tick` chạy mỗi giờ ở phút 20 và làm các việc theo giờ (bảng ở `functions/schedule.js`): nhập iCal mỗi giờ; cảnh báo ca làm mỗi giờ 05–23; dọn đặt phòng treo, kiểm giá, email còn sót lúc 06, 09, 12, 15, 18, 21; nhắc cọc/quá hạn/hồ sơ/việc định kỳ/xin đánh giá lúc 08 và 18; báo cáo ngày lúc 21. `backupScheduled` lúc 02:00.
 - **Quốc tịch** là danh sách quốc gia (tên tiếng Anh quốc tế, `src/lib/countries.ts`) kèm mục *Khác* để tự nhập; dữ liệu nhập tay cũ như "Việt Nam" được nhận ra là Vietnam.
 - Danh sách thả xuống của ô chọn luôn có nền đặc và chữ tương phản theo giao diện (trước đây nền ô trong suốt nên trình duyệt vẽ nền trắng với chữ sáng).
 
@@ -131,6 +131,12 @@ Trang hóa đơn (`/invoice/<id>`, khách xem của mình, nhân viên xem mọi
 
 ## Đối soát chuyển khoản tự động (Tài chính → Đối soát chuyển khoản)
 Webhook `bankHook` nhận thông báo biến động số dư từ dịch vụ như **SePay** (header `Authorization: Apikey <mã>`) hoặc **Casso** (header `secure-token`). Chủ tạo mã bí mật ở trang này và dán cùng Webhook URL vào dịch vụ. Tiền vào có nội dung chứa `NHAGO <mã đặt phòng>` sẽ được cộng vào đúng đặt phòng (`paid`, `payLog` với `by: "bank"`; xử lý trong giao dịch Firestore, mỗi giao dịch ngân hàng chỉ ghi một lần nhờ `bankTx`), ghi nhật ký và báo chủ/quản lý qua Telegram kèm nút *Xác nhận đặt phòng* (hệ thống **không** tự xác nhận). Giao dịch không có mã / sai mã / đặt phòng đã hủy được giữ ở danh sách “Chưa khớp” để gán tay. Cần tài khoản dịch vụ báo biến động (thường có phí) — phần này chưa thử với dịch vụ thật.
+
+## Chi phí Google Cloud (giữ gần 0 đồng)
+Dự án dùng gói Blaze (bắt buộc cho Cloud Functions) nhưng hầu hết dịch vụ nằm trong hạn mức miễn phí. Hai khoản **không** miễn phí hoàn toàn và từng gây hóa đơn ~100.000 đ/tháng:
+- **Secret Manager** (`Secret version replica storage`): tính phí mỗi *phiên bản bí mật còn hoạt động* mỗi tháng (miễn phí 6 phiên bản). Trước đây mỗi lần deploy hàm đều chạy `functions:secrets:set` cho 3 bí mật → mỗi lần thêm 3 phiên bản mới, dồn lại hàng chục phiên bản. Đã sửa: `deploy-functions.yml` chỉ tạo phiên bản mới khi giá trị đổi, và sau mỗi lần deploy tự **hủy các phiên bản cũ** (chỉ giữ bản mới nhất). Kiểm tra: `gcloud secrets versions list TELEGRAM_BOT_TOKEN --project sisterhome --filter="state!=DESTROYED"` chỉ nên có 1 dòng.
+- **Cloud Scheduler**: miễn phí 3 lịch; trước đây có 6 lịch nên phải trả cho 3 lịch vượt. Đã gộp còn 2 lịch (xem trên).
+Còn lại (Cloud Run Functions, Firestore, Storage, Hosting, Cloud Build, Artifact Registry) nằm trong hạn mức miễn phí ở quy mô homestay. Nên đặt **cảnh báo ngân sách** ở Billing → Budgets & alerts (ví dụ 50.000 đ) để biết sớm khi có khoản phí lạ.
 
 ## Tiếng Anh cho email và bot Telegram
 - Đặt phòng online lưu thêm `lang` (`vi`/`en`) theo ngôn ngữ khách đang dùng trên website; email và tin Telegram gửi khách (đã nhận, xác nhận, hủy, nhắc lịch, xin đánh giá) dùng đúng ngôn ngữ đó (đặt phòng cũ hoặc do nhân viên nhập: tiếng Việt). Số tiền hiển thị dạng `1,200,000 VND`. Riêng ghi chú chính sách hủy do chủ nhập vẫn giữ nguyên chữ chủ đã viết.

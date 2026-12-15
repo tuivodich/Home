@@ -57,7 +57,8 @@ jobs:
           # Tài khoản gửi email (tùy chọn): chưa có thì lưu "-" để hàm vẫn triển khai được và email bị tắt.
           set_secret SMTP_USER "${SMTP_USER:--}"
           set_secret SMTP_PASS "${SMTP_PASS:--}"
-          npx firebase-tools deploy --only functions --project sisterhome --force
+          # Google đôi khi trả lỗi 500 tạm thời khi cập nhật một hàm (lỗi phía máy chủ Google): thử lại một lần sau 60 giây.
+          npx firebase-tools deploy --only functions --project sisterhome --force || { echo "Deploy hàm lỗi, thử lại sau 60 giây"; sleep 60; npx firebase-tools deploy --only functions --project sisterhome --force; }
       - name: Dọn phiên bản bí mật cũ (tránh bị tính phí Secret Manager)
         # Chỉ giữ phiên bản mới nhất của mỗi bí mật; phiên bản cũ đã hủy không còn bị tính phí. Lỗi ở bước này (thiếu quyền) không làm hỏng deploy.
         continue-on-error: true

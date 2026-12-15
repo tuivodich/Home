@@ -5,7 +5,7 @@
  * không nằm ở đây: chủ/quản lý sửa ở Cài đặt → Thông tin liên hệ (settings/contact), bot đọc từ đó.
  */
 module.exports = {
-  name: "Nhà Gỗ Homestay",
+  name: "Nhà Gỗ Bảo Lộc",
   url: "https://nhago.web.app",
   // Tiện nghi hiển thị cho lệnh /tiennghi (giữ khớp với mục "Tiện nghi" trên website).
   amenities: [

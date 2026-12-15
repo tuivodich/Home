@@ -7,7 +7,7 @@ self.addEventListener("push", (event) => {
   try { p = event.data ? event.data.json() : {}; } catch { p = {}; }
   const d = p.data || p;
   const n = p.notification || {};
-  const title = n.title || d.title || "Nhà Gỗ Homestay";
+  const title = n.title || d.title || "Nhà Gỗ Bảo Lộc";
   const body = n.body || d.body || "";
   event.waitUntil(self.registration.showNotification(title, {
     body, icon: "/icon-192.png", badge: "/favicon-32.png", tag: d.tag || "nhago", renotify: true, data: { url: d.url || "/app" },

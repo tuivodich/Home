@@ -2,7 +2,7 @@
   "name": "nhago-functions",
   "private": true,
   "version": "1.0.0",
-  "description": "Bot Telegram cho Nhà Gỗ Homestay (Cloud Functions)",
+  "description": "Bot Telegram cho Nhà Gỗ Bảo Lộc (Cloud Functions)",
   "main": "index.js",
   "engines": {
     "node": "22"

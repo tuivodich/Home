@@ -80,7 +80,7 @@ exports.mailTest = onCall(opts, async (req) => {
   if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(to)) throw new HttpsError("invalid-argument", "Email không hợp lệ.");
   const m = mailer();
   if (!m.enabled) throw new HttpsError("failed-precondition", "Chưa cấu hình tài khoản gửi email (secret SMTP_USER / SMTP_PASS).");
-  try { await m.send({ from: m.from, to, subject: "Nhà Gỗ Homestay — email thử", text: "Cấu hình email hoạt động tốt." }); } catch (e) { throw new HttpsError("internal", e.message); }
+  try { await m.send({ from: m.from, to, subject: "Nhà Gỗ Bảo Lộc — email thử", text: "Cấu hình email hoạt động tốt." }); } catch (e) { throw new HttpsError("internal", e.message); }
   return { ok: true };
 });
 

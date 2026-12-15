@@ -7,7 +7,7 @@ export type Lang = "vi" | "en";
 
 const dict = {
   vi: {
-    appName: "Nhà Gỗ Homestay",
+    appName: "Nhà Gỗ Bảo Lộc",
     login: "Đăng nhập", register: "Đăng ký", logout: "Đăng xuất", email: "Email", password: "Mật khẩu",
     noAccount: "Chưa có tài khoản? Đăng ký", haveAccount: "Đã có tài khoản? Đăng nhập",
     firstUserHint: "Người đầu tiên đăng ký sẽ là Chủ homestay.",

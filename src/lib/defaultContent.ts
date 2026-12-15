@@ -6,7 +6,7 @@
 export interface FaqItem { qVi: string; aVi: string; qEn: string; aEn: string }
 
 export const DEFAULT_PRIVACY = {
-  vi: `Nhà Gỗ Homestay ("chúng tôi") tôn trọng quyền riêng tư của bạn. Trang này giải thích chúng tôi thu thập, dùng và bảo vệ thông tin của bạn như thế nào khi bạn truy cập website và đặt phòng.
+  vi: `Nhà Gỗ Bảo Lộc ("chúng tôi") tôn trọng quyền riêng tư của bạn. Trang này giải thích chúng tôi thu thập, dùng và bảo vệ thông tin của bạn như thế nào khi bạn truy cập website và đặt phòng.
 
 ## 1. Thông tin chúng tôi thu thập
 - **Khi tạo tài khoản:** email, tên hiển thị (nếu đăng nhập bằng Google).
@@ -39,7 +39,7 @@ Website dùng bộ nhớ của trình duyệt để ghi nhớ ngôn ngữ bạn 
 
 ## 7. Thay đổi chính sách
 Chúng tôi có thể cập nhật trang này. Ngày cập nhật gần nhất được ghi ở đầu trang.`,
-  en: `Nhà Gỗ Homestay ("we") respects your privacy. This page explains how we collect, use and protect your information when you visit the website and book a room.
+  en: `Nhà Gỗ Bảo Lộc ("we") respects your privacy. This page explains how we collect, use and protect your information when you visit the website and book a room.
 
 ## 1. Information we collect
 - **When you create an account:** email and display name (if you sign in with Google).
@@ -139,7 +139,7 @@ export const DEFAULT_FAQ: FaqItem[] = [
 
 /** Nội dung mẫu của trang Nội quy & Quy định; chủ/quản lý sửa trực tiếp trên trang (lưu ở pages/rules). */
 export const DEFAULT_RULES = {
-  vi: `Cảm ơn bạn đã chọn Nhà Gỗ Homestay. Để kỳ nghỉ của bạn và của mọi người xung quanh được an toàn, thoải mái, vui lòng đọc và tuân thủ các quy định dưới đây. Việc đặt phòng hoặc nhận phòng đồng nghĩa với việc bạn đã đọc, hiểu và đồng ý với nội quy này.
+  vi: `Cảm ơn bạn đã chọn Nhà Gỗ Bảo Lộc. Để kỳ nghỉ của bạn và của mọi người xung quanh được an toàn, thoải mái, vui lòng đọc và tuân thủ các quy định dưới đây. Việc đặt phòng hoặc nhận phòng đồng nghĩa với việc bạn đã đọc, hiểu và đồng ý với nội quy này.
 
 ## 1. Chấp hành pháp luật, an ninh trật tự
 - Tuyệt đối chấp hành quy định của pháp luật Việt Nam về lưu trú, cư trú, an ninh trật tự và phòng cháy chữa cháy.
@@ -212,7 +212,7 @@ export const DEFAULT_RULES = {
 - Số khẩn cấp: Công an **113** · Cứu hỏa **114** · Cấp cứu **115**.
 
 Chúc bạn có một kỳ nghỉ thật thoải mái và trọn vẹn!`,
-  en: `Thank you for choosing Nhà Gỗ Homestay. To keep your stay and everyone around you safe and comfortable, please read and follow the rules below. Booking or checking in means you have read, understood and agreed to these house rules.
+  en: `Thank you for choosing Nhà Gỗ Bảo Lộc. To keep your stay and everyone around you safe and comfortable, please read and follow the rules below. Booking or checking in means you have read, understood and agreed to these house rules.
 
 ## 1. Compliance with the law, security and order
 - Strictly comply with Vietnamese law on accommodation, residence registration, public security and fire safety.

@@ -12,6 +12,7 @@ import { READY_THEMES, THEME_IDS, THEME_INFO, parseSettings, DEFAULT_MAX_PENDING
 import NumInput from "../components/NumInput";
 import PushSettings from "../components/PushSettings";
 import BotScheduleSettings from "../components/BotScheduleSettings";
+import RebrandTool from "../components/RebrandTool";
 
 export default function Settings() {
   const { t, lang } = useI18n();
@@ -203,6 +204,7 @@ export default function Settings() {
         ))}
       </div>
       <BotScheduleSettings />
+      {isOwner && <RebrandTool />}
     </section>
   );
 }

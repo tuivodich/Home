@@ -44,7 +44,7 @@ export default function MailSettings({ isOwner }: { isOwner: boolean }) {
       <p className={configured ? "ok-msg" : "warn"}>{configured === null ? "…" : configured ? (vi ? "✅ Đã có tài khoản gửi email." : "✅ A sender account is configured.") : (vi ? "⚠ Chưa có tài khoản gửi email (SMTP_USER / SMTP_PASS)." : "⚠ No sender account yet (SMTP_USER / SMTP_PASS).")}</p>
       <label className="check"><input type="checkbox" disabled={!isOwner} checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /><span>{vi ? "Gửi email cho khách" : "Send emails to guests"}</span></label>
       <label className="check"><input type="checkbox" disabled={!isOwner} checked={draft.reviewRequest} onChange={(e) => setDraft({ ...draft, reviewRequest: e.target.checked })} /><span>{vi ? "Gửi email xin đánh giá sau khi khách trả phòng (1–3 ngày sau, chỉ khách chưa viết cảm nhận)" : "Ask for a review after check-out (1–3 days later, only guests who haven't reviewed)"}</span></label>
-      <label>{vi ? "Tên người gửi" : "Sender name"}<input disabled={!isOwner} maxLength={60} placeholder="Nhà Gỗ Homestay" value={draft.fromName} onChange={(e) => setDraft({ ...draft, fromName: e.target.value })} /></label>
+      <label>{vi ? "Tên người gửi" : "Sender name"}<input disabled={!isOwner} maxLength={60} placeholder="Nhà Gỗ Bảo Lộc" value={draft.fromName} onChange={(e) => setDraft({ ...draft, fromName: e.target.value })} /></label>
       <label>{vi ? "Email nhận trả lời của khách (tùy chọn)" : "Reply-to email (optional)"}<input disabled={!isOwner} type="email" maxLength={200} value={draft.replyTo} onChange={(e) => setDraft({ ...draft, replyTo: e.target.value })} /></label>
       {isOwner ? (
         <>

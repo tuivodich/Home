@@ -256,7 +256,7 @@ Cách làm việc lặp lại cho mỗi yêu cầu: hiểu vấn đề → viế
 - Nhật ký hoạt động do trình duyệt nhân viên ghi → không chống được người cố tình bỏ qua.
 - iCal không tức thời (kênh bán phòng làm mới sau vài giờ). Đối soát ngân hàng cần dịch vụ bên thứ ba (SePay/Casso, thường có phí) và chưa thử với dịch vụ thật.
 - Email thật (SMTP), thông báo đẩy trên thiết bị thật, tải ảnh phòng lên Storage qua giao diện: chưa kiểm thử tự động (emulator không đánh giá được luật Storage chéo dịch vụ).
-- Tên “Nhà Gỗ Homestay” còn cứng ở ~20 nơi (`site.name`, `functions/site.js`, `index.html`, manifest…); chưa có cài đặt đổi tên động (đã tư vấn phương án).
+- Tên thương hiệu (hiện “Nhà Gỗ Bảo Lộc”) còn cứng ở ~15 nơi (`site.name`, `functions/site.js`, `index.html`, manifest…); đổi tên là sửa mã + deploy, kèm công cụ “Đổi tên thương hiệu trong dữ liệu” (Cài đặt, chỉ chủ) để thay tên cũ trong nội dung đã lưu. Chưa có cài đặt đổi tên động; địa chỉ `nhago.web.app`, mã chuyển khoản `NHAGO` và tiền tố tên tệp sao lưu giữ nguyên.
 - Hóa đơn PDF là ảnh chụp trang (không phải PDF văn bản); không lưu bản riêng.
 - Danh sách khai báo lưu trú chưa có cột giới tính; chưa có gửi khai báo tự động lên cổng cơ quan chức năng.
 - Chưa có app di động riêng (website responsive + PWA nhẹ cho thông báo đẩy).

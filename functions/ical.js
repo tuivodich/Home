@@ -54,7 +54,7 @@ const stampOf = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\
 function buildIcs(roomName, events, nowMs) {
   const stamp = stampOf(nowMs);
   const body = events.map((e) => ["BEGIN:VEVENT", `UID:${e.uid}${UID_SUFFIX}`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${compact(e.from)}`, `DTEND;VALUE=DATE:${compact(e.to)}`, `SUMMARY:${esc(e.summary)}`, "TRANSP:OPAQUE", "END:VEVENT"].join("\r\n"));
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nha Go Homestay//Lich phong//VI", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(roomName)}`, ...body, "END:VCALENDAR", ""].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nha Go Bao Loc//Lich phong//VI", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(roomName)}`, ...body, "END:VCALENDAR", ""].join("\r\n");
 }
 
 /** Địa chỉ nguồn nhập chỉ nhận https và không trỏ vào máy nội bộ (chống SSRF). */

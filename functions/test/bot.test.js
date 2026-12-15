@@ -255,7 +255,7 @@ test("khách: /phong, /lienhe, /dat", async () => {
   assert.match(tg.sent[0].text, /Phòng gỗ 1/);
   assert.match(tg.sent[0].text, /500\.000 VNĐ\/đêm/);
   await bot.handleUpdate(msg(500, "/lienhe"));
-  assert.match(tg.sent[1].text, /Nhà Gỗ Homestay/);
+  assert.match(tg.sent[1].text, /Nhà Gỗ Bảo Lộc/);
   assert.match(tg.sent[1].text, /chưa cập nhật/); // chưa có settings/contact
   await bot.handleUpdate(msg(500, "/dat 25/12 27/12"));
   assert.match(tg.sent[2].extra.reply_markup.inline_keyboard[0][0].url, /checkIn=2026-12-25&checkOut=2026-12-27/);
@@ -265,7 +265,7 @@ test("giới hạn tần suất: khách quá 6 tin/phút bị chặn, báo đún
   await reset();
   const { tg, bot } = mk();
   for (let i = 0; i < 10; i++) await bot.handleUpdate(msg(600, "/lienhe"));
-  assert.equal(tg.sent.filter((x) => /Nhà Gỗ Homestay/.test(x.text)).length, 6);
+  assert.equal(tg.sent.filter((x) => /Nhà Gỗ Bảo Lộc/.test(x.text)).length, 6);
   assert.equal(tg.sent.filter((x) => /quá nhanh/.test(x.text)).length, 1);
   assert.equal(tg.sent.length, 7); // 6 trả lời + 1 cảnh báo; các tin còn lại không trả lời
 });

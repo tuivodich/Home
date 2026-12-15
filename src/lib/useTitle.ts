@@ -4,7 +4,7 @@ import { useEffect } from "react";
 export function useTitle(title: string) {
   useEffect(() => {
     const prev = document.title;
-    document.title = `${title} · Nhà Gỗ Homestay`;
+    document.title = `${title} · Nhà Gỗ Bảo Lộc`;
     return () => { document.title = prev; };
   }, [title]);
 }

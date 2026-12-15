@@ -32,7 +32,7 @@ export default function RoomPage() {
     if (!room) return;
     const meta = document.querySelector('meta[name="description"]');
     const prev = meta?.getAttribute("content") ?? null;
-    meta?.setAttribute("content", (desc || `${room.name} – Nhà Gỗ Homestay`).slice(0, 160));
+    meta?.setAttribute("content", (desc || `${room.name} – Nhà Gỗ Bảo Lộc`).slice(0, 160));
     const ld = document.createElement("script");
     ld.type = "application/ld+json";
     ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "HotelRoom", name: room.name, description: desc || undefined, image: photos.length ? photos : undefined, occupancy: { "@type": "QuantitativeValue", maxValue: room.capacity }, url: `https://nhago.web.app/phong/${room.id}`, offers: { "@type": "Offer", price: room.price, priceCurrency: "VND" } });

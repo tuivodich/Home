@@ -48,6 +48,8 @@ npx firebase-tools emulators:exec --only firestore "npm test --prefix functions"
 `backupScheduled` (sao lưu) và `tick` (mỗi 10 phút: cảnh báo ca làm, nhắc việc, báo cáo ngày, dọn đặt phòng treo, iCal) chạy theo lịch. Chủ/quản lý bật/tắt và đổi giờ **báo cáo cuối ngày** và **tin nhắc việc** ở Tổng quan → Cài đặt → “Báo cáo và nhắc việc qua Telegram” nên cần bật **Cloud Scheduler API**: https://console.cloud.google.com/apis/library/cloudscheduler.googleapis.com?project=sisterhome . Nếu deploy báo thiếu quyền, thêm vai trò *Cloud Scheduler Admin* cho tài khoản dịch vụ deploy.
 
 ## Khách liên kết Telegram
+Bot **không thể nhắn theo số điện thoại**: Telegram chỉ cho bot nhắn người đã mở bot và bấm Start một lần, và bot không tra được người dùng theo số điện thoại. Vì vậy hệ thống gợi ý khách liên kết ngay lúc dễ nhất: (1) màn hình “Đã gửi yêu cầu” sau khi đặt phòng hiện khung **Thông báo qua Telegram** với nút **Mở Telegram** đã tạo sẵn mã (khách bấm Start một lần là xong); (2) email “đã nhận yêu cầu” và “đã xác nhận” có dòng liên kết `…/account?tg=1` (mở trang Đặt phòng của tôi và tạo sẵn liên kết) cho khách chưa liên kết; (3) trang *Đặt phòng của tôi* có nút như trước. Đã liên kết thì các gợi ý tự ẩn. Cần kênh theo số điện thoại thì dùng SMS hoặc Zalo ZNS (dịch vụ trả phí).
+
 Khách đăng nhập website → *Đặt phòng của tôi* → **Nhận thông báo qua Telegram** (mở bot với mã dùng một lần, 30 phút). Chat được lưu ở `tgGuests/{chatId}` (khác `tgChats` của nhân viên nên không nhận thông báo nội bộ). Khách nhận tin xác nhận/hủy/nhắc lịch, dùng `/cuatoi` để xem 5 đặt phòng gần nhất và `/huylienket` để ngừng nhận.
 
 ## Lệnh nhân viên bổ sung

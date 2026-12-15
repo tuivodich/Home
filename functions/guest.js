@@ -106,16 +106,21 @@ function createGuest({ db, tg, mailer, now = () => new Date() }) {
     const qr = showPay ? `https://img.vietqr.io/image/${ctx.bank.bankBin}-${ctx.bank.accountNo}-compact2.png?${new URLSearchParams({ amount: String(due), addInfo: `NHAGO ${code}`, accountName: ctx.bank.accountName })}` : "";
     const cancelPolicy = ctx.cfg.cancelTiers.map((t) => T(`từ ${t.daysBefore} ngày trước: hoàn ${t.refundPercent}%`, `${t.daysBefore}+ days before: ${t.refundPercent}% refund`)).join("; ");
     const foot = kind === "cancelled" || review ? "" : `\n${T("Chính sách hủy", "Cancellation policy")}: ${cancelPolicy}.${ctx.cfg.cancelNote ? ` ${ctx.cfg.cancelNote}` : ""}`;
+    // Khách chưa liên kết Telegram: gợi ý một lần bấm để nhận tin ngay trên điện thoại (bot chỉ nhắn được cho người đã bấm Start).
+    const tgHint = !review && kind !== "cancelled" && ctx.tgLinked === false && b.createdBy;
+    const tgUrl = `${site.url}/account?tg=1`;
+    const tgLine = tgHint ? T(`Nhận thông báo ngay trên Telegram (bấm một lần, không cần gọi bot): ${tgUrl}`, `Get updates on Telegram (one tap, no need to message the bot): ${tgUrl}`) : "";
     const subject = `[${site.name}] ${head[0]} — ${code}`;
     const reviewUrl = `${site.url}/reviews#write`;
     const text = review
       ? `${head[1]}\n\n${T("Viết cảm nhận", "Write a review")}: ${reviewUrl}\n\n${T("Mã đặt phòng", "Booking code")}: ${code} · ${ctx.roomName} · ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}`
-      : `${head[1]}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${payText}${foot}\n\n${T("Xem trạng thái", "View status")}: ${site.url}/account\n${T("Tra nhanh trên Telegram: gõ /tra", "Quick lookup on Telegram: send /tra")} ${code}`;
+      : `${head[1]}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${payText}${foot}\n\n${T("Xem trạng thái", "View status")}: ${site.url}/account\n${tgLine ? tgLine + "\n" : ""}${T("Tra nhanh trên Telegram: gõ /tra", "Quick lookup on Telegram: send /tra")} ${code}`;
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#1f2a24">
 <h2 style="color:#1e4d3a;margin:0 0 8px">${esc(head[0])}</h2><p>${esc(head[1])}</p>
 ${review ? "" : `<table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e5e0;color:#666">${esc(k)}</td><td style="padding:6px 8px;border-bottom:1px solid #e5e5e0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`}
 ${showPay ? `<h3 style="margin:18px 0 6px">${T("Đặt cọc", "Deposit")} ${esc($(due))}</h3><p style="margin:0">${esc(ctx.bank.bankName || T("Ngân hàng", "Bank"))} · ${T("STK", "Acc.")} <b>${esc(ctx.bank.accountNo)}</b> · ${esc(ctx.bank.accountName)}<br>${T("Nội dung chuyển khoản", "Transfer reference")}: <b>NHAGO ${esc(code)}</b></p><p><img src="${esc(qr)}" alt="VietQR" width="220" style="max-width:100%"></p>` : ""}
 ${kind === "cancelled" || review ? "" : `<p style="color:#555;font-size:13px">${T("Chính sách hủy", "Cancellation policy")}: ${esc(cancelPolicy)}.${ctx.cfg.cancelNote ? ` ${esc(ctx.cfg.cancelNote)}` : ""}</p>`}
+${tgHint ? `<p style="color:#555;font-size:13px">${esc(T("Nhận thông báo ngay trên Telegram", "Get updates on Telegram"))}: <a href="${esc(tgUrl)}">${esc(T("bấm một lần, không cần gọi bot", "one tap, no need to message the bot"))}</a></p>` : ""}
 <p><a href="${esc(review ? reviewUrl : site.url + "/account")}" style="background:#1e4d3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${review ? T("Viết cảm nhận của bạn", "Write your review") : T("Xem đặt phòng của tôi", "View my booking")}</a></p>
 <p style="color:#888;font-size:12px">${esc(site.name)} · ${esc(site.url)}</p></div>`;
     const tgText = review ? `<b>${esc(head[0])}</b>\n${esc(head[1])}\n\n⭐ <a href="${esc(reviewUrl)}">${T("Viết cảm nhận của bạn", "Write your review")}</a>` : `<b>${esc(head[0])}</b>\n${esc(head[1])}\n\n${rows.map(([k, v]) => `${esc(k)}: <b>${esc(v)}</b>`).join("\n")}${showPay ? `\n\n💸 ${T("Đặt cọc", "Deposit")} ${esc($(due))}: ${esc(ctx.bank.bankName || "")} ${T("STK", "Acc.")} <code>${esc(ctx.bank.accountNo)}</code> · ${esc(ctx.bank.accountName)}\n${T("Nội dung", "Reference")}: <code>NHAGO ${esc(code)}</code>` : ""}`;
@@ -132,7 +137,8 @@ ${kind === "cancelled" || review ? "" : `<p style="color:#555;font-size:13px">${
     const mail = (await get("settings/mail")) ?? {};
     if (kind === "review" && mail.reviewRequest === false) return { email: false, telegram: 0 }; // chủ tắt email xin đánh giá
     if (!(await once(`gm_${id}_${kind}`))) return { email: false, telegram: 0 };
-    const ctx = await context(b);
+    const chats = b.createdBy && tg ? (await db.collection("tgGuests").where("uid", "==", b.createdBy).get()).docs : [];
+    const ctx = { ...(await context(b)), tgLinked: chats.length > 0 };
     const msg = render(kind, b, ctx);
     let email = false, telegram = 0;
     if (mail.enabled === true && mailer?.enabled && validEmail(b.email)) {
@@ -141,7 +147,6 @@ ${kind === "cancelled" || review ? "" : `<p style="color:#555;font-size:13px">${
       } catch (e) { console.error("guest mail failed", id, kind, e.message); }
     }
     if (b.createdBy && tg) {
-      const chats = (await db.collection("tgGuests").where("uid", "==", b.createdBy).get()).docs;
       const r = await Promise.allSettled(chats.map((d) => tg.sendMessage(d.id, msg.tg)));
       telegram = r.filter((x) => x.status === "fulfilled").length;
     }

@@ -88,6 +88,24 @@ test("verifyBooking: bỏ qua đặt phòng của nhân viên và đặt phòng 
   assert.equal((await db.doc("bookings/s1").get()).data().total, 1);
 });
 
+test("email gợi ý liên kết Telegram khi khách chưa liên kết; đã liên kết hoặc tin hủy/đánh giá thì không", async () => {
+  await reset();
+  await db.doc("bookings/tg1").set({ ...base, ...RIGHT, createdBy: "cus-tg", deposit: 360000 });
+  const { guest, mailer } = mk();
+  assert.equal((await guest.dispatch("tg1", "received")).email, true);
+  const m = mailer.mails[0];
+  assert.match(m.text, /Nhận thông báo ngay trên Telegram \(bấm một lần, không cần gọi bot\): https:\/\/nhago\.web\.app\/account\?tg=1/);
+  assert.match(m.html, /href="https:\/\/nhago\.web\.app\/account\?tg=1"/);
+  await db.doc("tgGuests/777").set({ uid: "cus-tg", name: "K" });
+  await db.doc("bookings/tg1").update({ status: "confirmed" });
+  assert.equal((await guest.dispatch("tg1", "confirmed")).email, true);
+  assert.doesNotMatch(mailer.mails[1].text, /\?tg=1/); // đã liên kết: không gợi ý nữa
+  await db.doc("tgGuests/777").delete();
+  await db.doc("bookings/tg2").set({ ...base, ...RIGHT, createdBy: "cus-tg2", status: "checked_out", code: "ZZZZ0001" });
+  await guest.dispatch("tg2", "review");
+  assert.doesNotMatch(mailer.mails.at(-1).text, /\?tg=1/); // email xin đánh giá không kèm gợi ý
+});
+
 test("dispatch: khách đặt bằng tiếng Anh nhận email tiếng Anh (giữ nguyên số liệu và mã)", async () => {
   await reset();
   await db.doc("bookings/en1").set({ ...base, ...RIGHT, deposit: 360000, lang: "en" });

@@ -11,6 +11,7 @@ import { useG } from "../i18n/guest";
 import DateInput from "../components/DateInput";
 import CountrySelect from "../components/CountrySelect";
 import { Link } from "react-router-dom";
+import TelegramLink from "../components/TelegramLink";
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db } from "../lib/firebase";
@@ -161,6 +162,7 @@ export default function BookingModal({ room, search, user, profile, busy, onClos
             <p>{L.modal.doneText}</p>
             {sentCheckin && <p className="lm-ok">✓ {G.checkinDone}</p>}
             {quote.deposit > 0 && <PayPanel bank={bank} amount={quote.deposit} bookingId={doneId} />}
+            <TelegramLink uid={user.uid} compact autoStart className="lm-tg" />
             <Link className="lm-btn" to="/account">{L.modal.viewMine}</Link>
             <button className="lm-link" onClick={onClose}>{L.modal.cancel}</button>
           </div>

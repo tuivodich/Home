@@ -699,3 +699,5 @@ html { scroll-behavior: smooth; }
 
 /* Danh sách thả xuống: nền đặc và chữ tương phản theo giao diện (nền ô chọn trong suốt khiến trình duyệt vẽ nền trắng với chữ sáng). */
 .landing select option, .landing select optgroup, .lp-modal select option, .lm-modal select option { background-color: var(--paper); color: var(--ink); }
+.lm-tg { display: grid; gap: 8px; justify-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; }
+.lm-tg strong { color: var(--head); }
